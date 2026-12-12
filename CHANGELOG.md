@@ -4,6 +4,18 @@ Newest first. Every change to this reference gets an entry. See `shared/updating
 
 Format: what changed, why it's better, where it's proven, and `must-review` if it applies.
 
+## 2026-12-12: Feedback mode is standard in every build, front and back, with threads and an agent loop
+
+- **What changed:**
+  - `shared/feedback-mode.md` rewritten. The Comment button now shows on every admin screen as well as every public page (beside the chat button, never over it), and private customer pages show it to owners and admins only. Comments are threads: numbered pins, replies, `@` mentions, screenshots (attach, paste, or a cropped tab capture), `?c=<id>` links, edit and delete until someone replies. Pins save several anchors (section id, index and heading, selector, tag and words, label, box) and re-find the element after copy edits. New `in_progress` status with `card_id`, `feedback_replies` and `feedback_files` tables, a Site / Admin filter and a nav badge on the list.
+  - New sections: the agent CLI contract (`inbox`, `list`, `show`, `track`, `ask`, `close`, `reopen`; close posts the note as an agent reply), the watcher (one card per page, deduped three ways), and loading without waking the database (no polling, static public pages, a watcher that only queries after someone else woke the database).
+  - `README.md` section 2: Feedback mode listed as standard in every build. Section 5: built right after the chat panel.
+  - `shared/modules.md`: Board and Site lines follow.
+- **Module keys:** shell, `board`, `site`.
+- **Why it's better:** the owner's comments used to sit on a list until someone checked it, and one comment box per page lost the back-and-forth. Now every comment is pinned, threaded, carded and answered where it was asked, without anyone checking by hand, and without keeping the database awake.
+- **Where it's proven:** in production in three businesses' apps, site and admin, each with the CLI and the watcher.
+- **must-review:** builds with the v1 `feedback` table need migration: add `anchor`, `area`, `mentions`, `card_id`, `in_progress`, `updated_at`, `edited_at`, `resolved_by_agent`, and the replies and files tables. Keep `targets` for older rows.
+
 ## 2026-11-16: Setup first, a site and a CRM first, and learnings come back as pull requests
 
 - **What changed:**
