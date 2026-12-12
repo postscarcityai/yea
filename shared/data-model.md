@@ -56,7 +56,7 @@ Every module owns its own tables (its PRD lists them). This file holds the table
 
 | Table | Holds | Key columns |
 |---|---|---|
-| `agents` | Each agent the business runs | `id`, `name`, `runs_as_role`, `prompt_key`, `monthly_cap_cents` |
+| `agents` | Each agent the business runs | `id`, `name`, `runs_as_role`, `prompt_key`, `monthly_cap_cents`, `runtime` |
 | `chat_threads`, `chat_messages` | Chat panel history per user | `user_id`, `page_context jsonb`, `chips jsonb`, `tool_calls jsonb` |
 | `agent_runs` | Every background job and its result | `agent_id`, `trigger`, `status`, `started_at`, `ended_at`, `summary` |
 | `model_calls` | Every model call with its real cost | `agent_run_id` or `chat_message_id`, `model`, `tokens_in`, `tokens_out`, `cost_cents` |
