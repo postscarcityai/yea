@@ -62,7 +62,7 @@ shared/
   roles.md                 six user types, eight verbs, the permission matrix, agent rules
   chat.md                  the right-hand chat panel and how it selects things on the page
   interview-tool.md        one realtime voice interview anyone can take, signed in or by link, used by Interviews and Testimonials
-  feedback-mode.md         staff tap parts of the live site and leave a comment that lands on the Board
+  feedback-mode.md         standard in every build: signed-in staff pin threaded comments to any page or admin screen; agents pick them up, fix, reply and close
   agent-platform.md        how agents connect, where they run, what they may do alone, hand-off, one repo
   updating.md              how a business's app stays current with this reference
   data-model.md            database conventions and the tables every module shares
@@ -158,6 +158,8 @@ Write the result as the config object from `shared/modules.md` section 5 (`AppCo
 | **common** (21) | On if the business does that work or pays for that SaaS today. | Pipeline, Outreach, Campaigns, Reviews, Testimonials, Interviews, Orders, Catalog, Bookings, Documents, Money, Content, Social, Library, Studio, Insights, Search, Costs, Playbook, Calls, Shop |
 | **industry** (5) | On for one business model. At most two per business. | Prospects, Programs, Reps, Jobs, Marketplace |
 
+**Standard in every build: Feedback mode** (`shared/feedback-mode.md`). Not a module and not in the nav, so it isn't counted above, and it can't be switched off. Everyone signed in gets a Comment button on every public page and every admin screen, pins a comment to the part they mean, and the thread lands in the admin's Feedback list. A watcher turns new threads into agent work; the agent fixes, ships, and closes each thread with a reply. Customers and the public never see it or load it.
+
 How to choose:
 
 1. Start from the core modules, and switch off any the business will not use. An app can start as one or two modules.
@@ -250,6 +252,7 @@ Build in this order. Do not start a module until the one before it passes its ac
 1. **Shell.** Auth (magic links), tenant, `yea.config.json` loader, left nav rendered from config and `can()`, the profile menu, light and dark themes, top bar, URL modals, the list kit (search, filters, sort, quick views, all in the URL), pending buttons. `shared/design-system.md`.
 2. **Log and roles.** `change_log` with before, after and Undo; `role_grants`; `can()`; the hidden, read-only and disabled rules. Every later write goes through these. `admin/run/log/`, `shared/roles.md`.
 3. **Chat panel.** The right-hand panel, anchors on every list row and record, `page_context`, the three UI events, the Changes tab. Build it now, empty of tools, so every module after this adds its anchors and tools as it goes. `shared/chat.md`.
+   Then **Feedback mode** (`shared/feedback-mode.md`): the gate, the layer, the Feedback list, the agent CLI and the watcher. From here on the owner comments on each module as it ships, and the agent works those comments.
 4. **Run.** Settings, Team, Agents, Board.
 5. **Core data.** People, Leads, Inbox, then Home (Home reads from everything, so it comes after the things it reads).
 6. **Customer side.** Site, Intake (lands in Leads), Portal Home and Account.
