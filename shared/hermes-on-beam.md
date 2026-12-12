@@ -2,7 +2,7 @@
 
 Part of the YEA docs. Written 2026-12-12. This is how every YEA project runs a Hermes agent: one Beam VM per agent, holding everything the agent needs, so it answers with every laptop and office machine switched off. When the chat panel is upgraded past the agent in the app, this is what it talks to.
 
-**Status.** The machine, the wake-up path, the two-user split, the key broker, the outbox and the scheduled wake run in production for one agent since 2026-12-11. That agent serves a client team over Telegram, and before it moved it ran the same job from a container on an office Mac for four months. **Connecting the chat panel to it (section 6) and driving its schedules from the app (section 8) are not yet proven.** Build those from the spec and test harder.
+**Status.** The machine, the wake-up path, the two-user split, the key broker, the outbox and the scheduled wake run in production for one agent since 2026-12-11. That agent serves a client team over Telegram, and before it moved it ran the same job from a container on an office Mac for four months. **The chat panel connection (section 6) has one build since 2026-12-12**: a client's admin panel, context-only turns plus a recorded database exception (below). **Driving schedules from the app (section 8) and the turn token are not yet proven.**
 
 `shared/agent-platform.md` owns where agents fit, `shared/chat.md` owns the panel, `admin/run/agents/` owns the screens and tables, `shared/roles.md` owns what the agent may do alone.
 
@@ -83,14 +83,14 @@ Keys:         Beam secrets, swapped in at Beam's egress proxy. The VM holds plac
   - git over HTTPS (Basic auth is base64, which the broker can't rewrite): an SSH deploy key with write on one repo, owned by root and loaded into an agent socket the agent user can use but not read. To open pull requests, use a GitHub App.
 - **The broker re-signs TLS with its own CA.** `beam vm exec` sets the CA variables, ssh sessions and systemd services don't. Put `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE` and `REQUESTS_CA_BUNDLE` in the agent's env file, or Node tools fail with "self-signed certificate in certificate chain".
 - **Model access:** API keys in the business's name (`shared/agent-platform.md` section 5, Model access). Never a personal subscription login on a hosted machine.
-- **No database login on the VM.** Ever. The agent reaches the app's data through the app's tools (section 6).
+- **No database login on the VM.** The agent reaches the app's data through the app's tools (section 6). Any exception is the Owner's written call, recorded in the project's own docs and in the Agents record, never silent. The first panel build has one (see *Recorded exceptions*).
 - Hermes reads keys from its profile `.env`, not from the process environment. Write the placeholders there.
 
 ---
 
 ## 6. The chat panel upgrade
 
-**Not yet proven.** This section is the contract. The first build proves it and sends back what broke.
+**First build: 2026-12-12.** What it changed in this section is folded in below and listed under *What the first panel build changed*.
 
 ### Picking it
 
@@ -99,14 +99,15 @@ The agent's record on Agents gets a runtime: `in_app` (the default) or `hermes_b
 ### One turn
 
 1. The browser posts to the app's chat route as always. The app checks the session, builds `page_context`, and writes the user's message to the thread.
-2. The app posts the turn to the Hermes API server on the VM (`/api/sessions/{session}/chat/stream`), with the API server key from its own env. **One Hermes session per app thread:** the session id is the thread id.
-3. Hermes streams its events back. The app maps them onto the panel's events (`text`, `tool_start`, `tool_end`, `approval`, `done`) and stores the reply in the thread.
+2. The app creates the thread's Hermes session once (`POST /api/sessions` with its own id; 409 means it exists) and starts the turn with **`POST /v1/runs`** (`session_id`, `instructions`, `input`), with the API server key from its own env and the app's message id as the `Idempotency-Key`. **One Hermes session per app thread**, id derived from (user id, thread id), never shared between people.
+3. The app follows the run with `GET /v1/runs/{id}` (the panel polls the app; each poll moves the message along) and stores the reply in the thread when it ends. Do not use `/api/sessions/{id}/chat/stream` for panel turns: when the client disconnects, Hermes interrupts the run, so a serverless function that times out kills the turn. A run started with `/v1/runs` keeps going with nobody connected.
 4. The app's thread is the record. Hermes' copy is the agent's working memory.
 
 ### Waking and falling back
 
 - **The panel says it's waking.** If the VM is paused, the panel shows "Waking Wexmoor's agent" with the seconds counting. Target under 15 seconds to the first word.
-- **Never a silent hang.** If the VM hasn't answered in 45 seconds, the agent in the app answers instead and says so in one line, and the failure goes on the error backlog (`shared/agent-platform.md` section 7, quiet mode).
+- **Wake by URL first.** The first request to the paused VM's public port wakes it; a Beam API `start` is the backup. Measured: paused to answer 12 s, warm 4 s (one plain question).
+- **Never a silent hang.** If the VM hasn't accepted the turn in 45 seconds (start the fallback at about 35 s so its answer lands inside 45), the agent in the app answers instead and says so in one line, and the failure goes on the error backlog (`shared/agent-platform.md` section 7, quiet mode).
 - **Long turns outlast the function.** Hold the stream just inside the function's time limit. Past that, the run keeps going on the VM (Hermes runs can be started and followed by id) and the reply lands in the thread when it ends. The panel shows "Still working" and picks it up.
 
 ### Access
@@ -121,6 +122,30 @@ The rule from `shared/agent-platform.md` section 2 holds: **the agent's access n
 **Not yet proven: carrying the turn token on Hermes' tool calls.** Until a build proves it, run context-only turns: the app sends `page_context` with the chips' records already read as that user, the agent answers from that plus its own memory, and any write comes back as a proposed action the app runs as the user. Prove the token path before the agent reads anything beyond the page.
 
 ---
+
+### Siloing people from each other
+
+One agent serves every person in the organization, so one person's conversation must never reach another. Prompt rules are not enough: the agent has a shell, and its own transcripts sit on its disk.
+
+- **Run each person's turns as their own Linux user** (`gu<user id>`, home 700), made on first use by a root helper the model loop's user can call through sudo and nothing else. The app puts `[[agent-user:<id>:<role>]]` in the run's instructions; the claude wrapper reads it and hands the turn to the helper. That person's claude transcripts and notes are then unreadable to every other person's runs, whatever is asked. Proven: as one staff user, reading another user's notes, transcripts or the database file gives `Permission denied`.
+- **Hermes' own memory writes off** (`memory.memory_enabled`, `user_profile_enabled`, nudges): a write lands in every person's prompt. Per-person notes live in that person's home; shared company facts in one file in the workspace, by rule company facts only.
+- **Keep the instructions stable per person.** The claude bridge keys its session cache on the system prompt, so per-turn data (page, records) goes in the turn's input, not the instructions, or every turn cold-starts.
+- **The app is the record of threads, one owner each.** Every read filters on the signed-in user; another person's thread or pending message is a 404.
+- **Database by role.** Roles that may read everything get the database URL in their run's process env (root-only file on disk, never in argv). Lower roles get no login at all and work from the role-cut page context.
+
+### Recorded exceptions
+
+- **Database login on the VM** (first panel build, 2026-12-12, the Owner's decision): the agent "manages the instance" for the team, so owner/admin turns get full write access to the production database. Mitigations: root-only file, passed only into owner/admin runs, no login for lower roles, writes go through the app's scripts that leave a visible record (feedback replies with the commit), never bulk edits or deletes without asking.
+
+### What the first panel build changed
+
+1. `chat/stream` interrupts the run on disconnect: panel turns use `/v1/runs` + polling (above).
+2. Per-person Linux users for siloing (above): the two-user split alone leaves every person's transcripts readable to every other person's turns.
+3. Hermes' memory writes must be off for a shared agent (above).
+4. Stable instructions per person, or the bridge cold-starts every turn.
+5. The organization had deploy keys disabled. git pushes go through a relay run by `gw` on `127.0.0.1` that adds a 1-hour GitHub App token minted by the app itself on request (authenticated with the API server key). No long-lived GitHub credential on the VM.
+6. The Claude Code version from a plain `npm install -g` was too old for the current model: pin the `stable` dist-tag and re-check on every provision run.
+7. The in-app fallback needs its own model key in the app's env; without one it can only say, labeled, that the agent did not wake.
 
 ## 7. Reaching people: the outbox
 
