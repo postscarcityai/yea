@@ -143,7 +143,7 @@ A relay run by `gw` checks the outbox every minute while the VM is awake and:
 - **enforces a daily cap** per recipient, an off-switch file, and sends the Owner a copy of every message after it goes out.
 - **reports where each file landed:** `sent/`, `failed/` or `pending/`. The agent says "sent" only after it sees the file in `sent/`. Writing the file is not sending it.
 
-This is the gate in code that `practices/running-agents.md` asks for. Every recipient outside the organization is held by default (`shared/roles.md` section 5, rule 8).
+This is the gate in code that `practices/running-agents.md` asks for. Every recipient outside the organization is held by default (`shared/roles.md` section 5, rule 8). The Owner can relax one named recipient (see Decided, below).
 
 ---
 
@@ -197,8 +197,11 @@ More in `practices/traps.md`, Workers and hosting.
 
 ---
 
+## Decided
+
+- **One VM per agent** (2026-12-12). Separate keys, separate idle timers, and one agent's runaway job can't stall another. Never several agents on one VM.
+- **The Owner can let the agent message one named outside recipient without a yes** (2026-12-12). Per recipient only (`agent_channels.outbound = send`), never as part of YOLO, always with a daily cap, a copy to the Owner after each send, and an off switch. Grant it after the agent has a track record of held messages approved unchanged. This is the one exception to `shared/roles.md` section 5, rule 8.
+
 ## Open questions
 
 1. **How does the turn token ride on Hermes' tool calls?** Recommended: prove it on the first build with read-only tools, context-only turns until then.
-2. **Can the Owner let the agent message one named outside recipient without a yes?** We run this in production for one agent: one named recipient, a daily cap of 3, a copy to the owner, an off switch. It conflicts with `shared/roles.md` section 5, rule 8. Recommended: allow it per named recipient, never as part of YOLO, after the agent has a track record of held messages approved unchanged.
-3. **One VM per agent, or several agents on one VM?** Recommended: one per agent. Separate keys, separate idle timers, and one agent's runaway job can't stall another.
