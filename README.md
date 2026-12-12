@@ -42,7 +42,7 @@ Both themes take their color from the business's own brand. The companies, peopl
 2. **Start a new repo the business owns.** You don't fork this one. Your app has no upstream, so nothing here can ever overwrite it.
 3. **Build from the reference**, following the steps below: interview, modules, roles, stack, build order. Ship the smallest YEA first: a site and a CRM.
 4. **Write down what you built from.** Record this repo's commit in `yea.lock.json`.
-5. **Connect an agent.** The agent in the chat panel is the default. A business's own Hermes connects through the back office. See `shared/agent-platform.md`.
+5. **Connect an agent.** The agent in the chat panel is the default. A business's own Hermes runs on its own Beam VM, connects through the back office, and can sit behind the chat panel as the upgrade. See `shared/agent-platform.md` and `shared/hermes-on-beam.md`.
 6. **Keep up.** On a schedule, your agent reads the changes since that commit and decides adopt, adapt or skip. See `shared/updating.md`.
 7. **Give back.** With the owner's yes, your agent sends what went wrong as a pull request, with nothing personal in it. Every build makes the next one easier. See section 8 and `CONTRIBUTING.md`.
 
@@ -64,6 +64,7 @@ shared/
   interview-tool.md        one realtime voice interview anyone can take, signed in or by link, used by Interviews and Testimonials
   feedback-mode.md         staff tap parts of the live site and leave a comment that lands on the Board
   agent-platform.md        how agents connect, where they run, what they may do alone, hand-off, one repo
+  hermes-on-beam.md        the business's own Hermes agent: one Beam VM, wakes on a message, behind the chat panel
   updating.md              how a business's app stays current with this reference
   data-model.md            database conventions and the tables every module shares
   design-system.md         shell, left nav, lists, record views, chips, buttons
@@ -203,7 +204,7 @@ Map each person from interview question 5 to a type, then to a preset or a named
 | Auth | Magic links, no passwords. Sessions in the database. Same-browser check skips the second click (`admin/run/team/` Sign-in) |
 | Analytics | First party only: own cookie, own middleware, own tables. No Google Analytics |
 | Model | Any capable model with tool use and streaming, on API keys. Open-weight models work. Pick per task and log the cost of every call (Costs module) |
-| Agent | The agent in the chat panel, on Vercel. Beam for heavier work or an always-on Hermes. A Mac mini on top if the business wants one. `shared/agent-platform.md` |
+| Agent | The agent in the chat panel, on Vercel. The upgrade is the business's own Hermes on a Beam VM that wakes on a message (`shared/hermes-on-beam.md`). A Mac mini on top if the business wants one, never a dependency. `shared/agent-platform.md` |
 | Workers | Long-running processes the web host cannot hold (websockets, job queues, a call bot). **Fly** for a small always-on worker; **Beam** when the work is bursty, scales to zero, or needs a GPU. See below |
 
 **Any stack works.** The PRDs describe jobs, pages, data, permissions and acceptance criteria, not frameworks. Rails, Django, Laravel, Phoenix, Go: build it in what the business or its team already runs. Three things are not optional in any stack:

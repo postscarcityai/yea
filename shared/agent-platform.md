@@ -10,10 +10,11 @@ Part of the YEA docs. How agents connect to a YEA app, where they run, what they
 2. **Three pieces, one repo.** A marketing site, a back office and an agent. They ship together so the agent's tools never drift from the app (section 8).
 3. **Stand it up, then hand it over.** The vendor builds the app, trains the agent and hands everything to the business on day 90 (section 3).
 4. **The back office is how Hermes connects.** The app asks the business's own Hermes and shows the answer. MCP is being tested read-only, and is not a commitment yet (section 4).
-5. **The agent in the app, plus Hermes when you want one.** The agent on Vercel covers everyday work. Hermes is the main way in for a business that runs its own (section 5).
+5. **The agent in the app, plus Hermes when you want one.** The agent on Vercel covers everyday work. Hermes is the main way in for a business that runs its own (section 5), and the upgrade for the chat panel.
 6. **Vercel plus Beam is all most businesses need.** A Mac mini sits on top and serves its own purpose (section 6).
-7. **One relax switch: YOLO.** There is no super YOLO. Nothing reaches outside the organization without a person's yes (section 7).
-8. **Quiet by default.** Errors go to a backlog, not into chat (section 7).
+7. **Every Hermes agent runs on its own Beam VM** (added 2026-12-12). It pauses when idle, wakes on any message, and keeps working with every machine at the business switched off. The method is `shared/hermes-on-beam.md`.
+8. **One relax switch: YOLO.** There is no super YOLO. Nothing reaches outside the organization without a person's yes (section 7).
+9. **Quiet by default.** Errors go to a backlog, not into chat (section 7).
 
 ---
 
@@ -21,8 +22,8 @@ Part of the YEA docs. How agents connect to a YEA app, where they run, what they
 
 | Surface | How it connects | Status |
 |---|---|---|
-| The chat panel | Native. Runs as the signed-in user, sees the page. `shared/chat.md` | Runs in production |
-| Hermes | The back office: the app relays a question to the business's own Hermes and shows the answer. This is the main way in. The contract ships as a template | Runs in production at PostScarcity |
+| The chat panel | Native. Runs as the signed-in user, sees the page. `shared/chat.md`. The agent behind it is the agent in the app by default, or the business's Hermes on Beam as the upgrade (`shared/hermes-on-beam.md` section 6) | Runs in production. The Hermes upgrade is not yet proven |
+| Hermes | The back office: the app relays a question to the business's own Hermes and shows the answer. This is the main way in. The contract ships as a template. Hermes itself runs on a Beam VM (`shared/hermes-on-beam.md`) | Runs in production at PostScarcity. Hermes on a Beam VM runs in production for one agent |
 | Claude Code, Codex and other outside agents | MCP, if the test in section 4 earns it | Being tested, read-only |
 | Yui | Yui is its own agent and a separate PostScarcity product. One day it may become the agent layer. It is not part of this work | Paused |
 
@@ -77,6 +78,8 @@ The default. It runs on Vercel, lives in the app and needs nothing but an API ke
 
 A business that wants a long-lived agent with its own memory, schedules and machine runs Hermes and connects it through the back office. The app does not change.
 
+**It runs on Beam, one VM per agent, the way `shared/hermes-on-beam.md` describes.** The VM holds everything the agent needs (gateway, model loop, tools, workspace, memory, schedules), pauses when idle and wakes on any message. Keys stay in Beam's broker, so the VM holds placeholders. The same agent can sit behind the chat panel, on a channel like Telegram, and on a schedule.
+
 ### Watching Cloudflare
 
 Cloudflare's agent tools suit an agent in the app: each agent gets its own small database, schedules and sub-agents, and isn't billed for run time while asleep. It's early, and it's on watch, not in the plan. Its containers aren't a home for Hermes: they stop when idle, and their disks go with them.
@@ -104,14 +107,16 @@ Most businesses need two things. A Mac mini sits on top for a business that want
 | | What runs there | Who it fits |
 |---|---|---|
 | **The app on Vercel** | The agent in the app, chat, CRUD | Everyone |
-| **Beam** | Long-running shells, virtual desktops, pull-request workers, model endpoints, and an always-on Hermes | A business with heavier jobs, or one that wants its own agent |
+| **Beam** | Long-running shells, virtual desktops, pull-request workers, model endpoints, and the business's Hermes agent on its own VM (`shared/hermes-on-beam.md`) | A business with heavier jobs, or one that wants its own agent |
 | **Their own Mac mini** | An always-on agent on hardware the business owns, and local models | A business that wants a machine and a private slice of its data. Its own purpose, not a next step up |
 
 ### An agent instance
 
-An instance is one thing: the Hermes Docker image, a persistent disk, a model key, and a connection to the app. Any host that can run that can hold an agent. **Start on Beam.**
+An instance is one Beam VM: Hermes, its disk, its keys in Beam's broker, and a connection to the app. **Every YEA Hermes agent runs this way** (`shared/hermes-on-beam.md`). The VM pauses when idle and wakes on traffic, so it costs nothing between messages and needs nothing at the business's site.
 
-Other hosts are options for later, and untested by us: a plain Linux VM such as a DigitalOcean Droplet is cheaper when always on, and Render works with a disk but one instance only. Avoid hosts with no persistent disk, because Hermes would lose its memory.
+Other hosts are untested by us: a plain Linux VM such as a DigitalOcean Droplet, or Render with a disk. Use one only if Beam can't serve the business, and keep the same shape: one machine per agent, two users, no real keys on disk. Avoid hosts with no persistent disk, because Hermes would lose its memory.
+
+**The agent never depends on a machine at the business.** Not a laptop, not an office Mac. A Mac mini does its own job (below).
 
 Never put a database login on the machine.
 
@@ -162,6 +167,7 @@ One repo by default. It's what keeps the agent, the tools and the app in step, a
 ```
 apps/web         the marketing site and back office. A Vercel project with its Root Directory set to this folder
 apps/agent       anything that outlives a request. Deploys to Beam, Fly or another host, scoped to this folder
+apps/agent/vm    the Hermes VM: provision script and systemd units (`shared/hermes-on-beam.md` section 3)
 packages/tools   the one tool list the panel and the MCP server both read
 ```
 
@@ -191,3 +197,4 @@ The first connection to prove in ninety days is the marketing content workflow, 
 1. Does MCP earn its place? The test in section 4 decides.
 2. Who pays compute during the ninety days?
 3. Does the agent in the app stay on Vercel, or move somewhere like Cloudflare?
+4. How does the chat panel's turn token ride on Hermes' tool calls? `shared/hermes-on-beam.md` section 6.

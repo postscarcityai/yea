@@ -4,6 +4,19 @@ Newest first. Every change to this reference gets an entry. See `shared/updating
 
 Format: what changed, why it's better, where it's proven, and `must-review` if it applies.
 
+## 2026-12-12: Every Hermes agent runs on its own Beam VM, and it can sit behind the chat panel
+
+- **What changed:**
+  - New `shared/hermes-on-beam.md`: the one way a YEA project runs a Hermes agent. One Beam VM per agent holds the gateway, the model loop, tools, workspace, memory and schedules. It pauses when idle and wakes on any message (channels in webhook mode). Two users split the channel tokens from the agent that reads the web. Keys stay in Beam's broker, with a relay for query-string keys and a deploy key the agent can use but not read. People are reached through an outbox with an allowlist, holds, a daily cap and a copy to the owner. Acceptance criteria and open questions included.
+  - `shared/chat.md` new section 14: the panel runs on the agent in the app by default, or on the business's Hermes on Beam as the upgrade, with a waking state and a 45-second fallback.
+  - `shared/agent-platform.md`: new call 7, Hermes on a Beam VM; the instance is a VM, not a container; the agent never depends on a machine at the business; `apps/agent/vm/` in the repo layout.
+  - `admin/run/agents/PRD.md`, `shared/data-model.md`: `agents.runtime` (`in_app` or `hermes_beam`), VM fields, `agent_channels`, runtime status from the Beam API, new secrets and acceptance criteria.
+  - `practices/traps.md`: nine VM and broker traps from the move.
+  - `README.md`: stack and "How you get one" point at the new file.
+- **Module keys:** `agents`, shell (chat panel).
+- **Why it's better:** a Hermes agent on an office machine stops when that machine sleeps, restarts or loses its network, and it shares the machine with everything else. On its own VM it answers with every machine at the business off, costs nothing between messages, and hands over with the rest of the business's accounts.
+- **Where it's proven:** the VM, wake-up, two-user split, broker, outbox and scheduled wake run in production for one agent since 2026-12-11, after four months of the same job in a container on an office Mac. The chat panel connection, the turn token and app-driven schedules are not yet proven.
+
 ## 2026-11-16: Setup first, a site and a CRM first, and learnings come back as pull requests
 
 - **What changed:**

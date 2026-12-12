@@ -124,6 +124,15 @@ Specific failures from real builds. What it looked like, why, and the fix. Versi
 - **Old versions keep serving.** A redeploy left the previous version live at its own URL. Delete old versions, or make sure they hold no secrets.
 - **Deleting a disk may not delete its data.** Snapshots stayed after the disk was gone. Wipe real data before you delete a volume, or don't attach one for tests.
 - **An agent with a terminal reads your setup.** A test meant to run with no access found the setup scripts on the machine. Keep configs off the box for control runs.
+- **A paused VM runs no cron.** A weekly job on a VM that pauses when idle would never fire. Wake it from outside before the job: a schedule that hits its URL, or the app's scheduler.
+- **Any ssh or exec session keeps a VM awake.** A silent session held one up for its whole length. Monitors read state from the host's API and never log in.
+- **ssh to a paused VM hangs instead of waking it.** Start it through the API and retry until it's running: one start sent just before a pause landed did nothing.
+- **A key broker only swaps literal header values.** git over HTTPS (Basic auth, base64) and keys in a query string got the placeholder, not the key. Use an SSH deploy key for git and a small local relay for query-string keys.
+- **A TLS-intercepting broker breaks Node tools outside its own exec.** ssh sessions and services lacked the broker's CA, and every Node tool failed "self-signed certificate in certificate chain". Set `NODE_EXTRA_CA_CERTS` and friends in the agent's env file.
+- **Killing the client doesn't stop the remote run.** A timed-out agent run kept going on the far side and pushed a change 15 minutes later. Reap runs on the machine they run on.
+- **Two consumers on one bot token steal each other's messages.** Stop the old gateway before starting the new one, then check where the channel's webhook points.
+- **An old copy of an agent's config looks live.** After a move, a session edited the old copy of the model setting and nothing changed. Mark every retired copy stale, in writing.
+- **A new VM's systemd isn't ready for its first second.** `systemctl restart` failed "Failed to connect to bus" right after create. Wait until `systemctl is-active sockets.target` says active.
 
 ---
 

@@ -149,7 +149,16 @@ Voice is a mode of the chat panel, not a separate page: a Talk button in the pan
 
 The portal uses the same component. The agent runs as the customer: their records, their verbs. It answers about their orders, invoices, bookings and documents, reorders, reschedules, and files requests to the Board. It never sees another customer's data, staff notes, cost or margin. Public pages have no chat panel unless Site turns on a web chat channel, which lands in Inbox.
 
-## 14. Build split
+## 14. Where the agent runs
+
+The panel talks to one of two agents, set per agent on Agents (`runtime`):
+
+- **The agent in the app** (`in_app`, the default): runs inside the chat route on Vercel, calls the model through `callModel()`, and uses the tools in section 7 directly.
+- **The business's Hermes on Beam** (`hermes_beam`, the upgrade): the chat route relays the turn to the agent's own VM and maps its stream onto the events in section 8. It adds memory across weeks, schedules, a workspace and long turns. A paused VM shows a "Waking" state; a VM that doesn't answer in 45 seconds hands the turn to the agent in the app. See `shared/hermes-on-beam.md` section 6. **Not yet proven.**
+
+Everything else on this page is the same for both: anchors, chips, `page_context`, identity, gates and Undo.
+
+## 15. Build split
 
 Keep the pieces separate. One file per job:
 

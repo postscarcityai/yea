@@ -47,7 +47,8 @@ Start from `shared/roles.md` section 4f.
 | Quiet | `/admin/agents?tab=quiet` | The staff-only home channel for agent notices, and the short urgent list that may interrupt a person (example: a critical payment failure). Everything else lands on the error backlog, which another agent reads on a schedule. Clients get no unsolicited agent messages. See `shared/agent-platform.md` section 7. |
 | Hand-offs | `/admin/agents?tab=handoffs` | Work an agent handed to a person: what, why, to whom, the Board card, status. |
 
-- **Record view:** full route `/admin/agents/[key]` with tabs Overview (role, schedules, cap, prompt source, voice on or off), Runs (list of `agent_runs`, each opening `?run=<id>` as a URL modal with its tool calls, changes and cost), Changes (this agent's `change_log` rows with Undo), Cost (model calls by day and by module).
+- **Runtime:** the agent card and Overview show where it runs. For `hermes_beam`, a status line from the Beam API ("Asleep" or "Awake"), the last turn and the last error. Switching runtime is Owner only. See `shared/hermes-on-beam.md`.
+- **Record view:** full route `/admin/agents/[key]` with tabs Overview (role, runtime, schedules, cap, prompt source, voice on or off), Runs (list of `agent_runs`, each opening `?run=<id>` as a URL modal with its tool calls, changes and cost), Changes (this agent's `change_log` rows with Undo), Cost (model calls by day and by module).
 - **Run modal (`?run=<id>`):** trigger, start and end, status, summary, each tool call with its label and result, each change with a link to Log, the approvals it created and their outcome, total cost.
 - **Empty states:** Agents with none: "No agents yet. Add one to run the morning summary, inbox drafts and scheduled jobs." with Add agent (Owner). Schedules: "No scheduled jobs." Hand-offs: "Nothing handed off. When an agent needs a person for outside work, it shows here and on the Board."
 - **Loading:** skeleton cards and rows. A running job shows a live "Running" chip with elapsed time.
@@ -60,7 +61,9 @@ Start from `shared/roles.md` section 4f.
 
 Shared tables (defined in `shared/data-model.md`): `agents`, `agent_permissions`, `agent_runs`, `model_calls`, `approvals`, `change_log`, `cards`. Agents owns `agents`, `agent_permissions`, `agent_runs`, and adds:
 
-**`agents`** (shared shape, owned here): `id`, `org_id`, `key` (stable slug used in the route), `name`, `avatar_file_id`, `runs_as_role` (role key, default `admin`), `prompt_key`, `monthly_cap_cents`, `status` (active, paused), `voice_enabled bool`, `user_id` FK `users` (the agent's own user row, type Agent), `created_at`, `updated_at`, `deleted_at`.
+**`agents`** (shared shape, owned here): `id`, `org_id`, `key` (stable slug used in the route), `name`, `avatar_file_id`, `runs_as_role` (role key, default `admin`), `prompt_key`, `monthly_cap_cents`, `status` (active, paused), `voice_enabled bool`, `runtime` (`in_app` default, or `hermes_beam`), `vm_name` text null (the agent's Beam VM, when `runtime = hermes_beam`), `endpoint_url` text null (the VM's public URL), `user_id` FK `users` (the agent's own user row, type Agent), `created_at`, `updated_at`, `deleted_at`.
+
+**`agent_channels`** (when `runtime = hermes_beam`): `id`, `agent_id`, `channel` (telegram, slack, email), `external_id` (the person's id on that channel), `user_id` FK `users` (whose role applies), `outbound` (`held` default, or `send`), `daily_cap`. Anyone not listed gets nothing from the agent. See `shared/hermes-on-beam.md` sections 6 and 7.
 
 **`agent_schedules`**
 
@@ -118,12 +121,13 @@ Every module's own jobs (`home.morning_summary`, `inbox.draft`) run through this
 
 - **Database:** the agent connects as its role, never as the database owner. Row rules enforce `own` scope even if a tool is wrong.
 - **Model provider:** any provider behind one internal `callModel()` that records tokens and cost to `model_calls`. Use open-weight models where they meet the bar; the provider is a config value, never hard-coded in a prompt or the UI.
-- **Hosting cron** (default Vercel Cron; any scheduler that can hit an authenticated URL every minute) calls `/api/agents/tick`.
+- **Hosting cron** (default Vercel Cron; any scheduler that can hit an authenticated URL every minute) calls `/api/agents/tick`. For a `hermes_beam` agent, the scheduler posts the job to the agent's VM, which wakes it (`shared/hermes-on-beam.md` section 8).
+- **Beam** (when `runtime = hermes_beam`): the agent's VM in the business's Beam workspace. The app reads its state from the Beam API and never execs into it.
 - **Voice:** when `fields.voice` is on, the chat panel's Talk button uses a speech-to-text and text-to-speech provider through the same cost logging. Requests from a call land on the Board.
 - **Webhooks in:** `/api/agents/tick` (scheduler), `/api/agents/trigger/<job_key>` (module events). Both verify a shared secret.
 - **MCP:** optional, being tested read-only. It would use the same tool list as the chat panel, so outside agents connect as a signed-in user. See `shared/agent-platform.md` section 4.
 - **Webhooks out:** none by default.
-- **Secrets:** `CRON_SECRET`, `MODEL_API_KEY`, `VOICE_API_KEY` (only when voice is on).
+- **Secrets:** `CRON_SECRET`, `MODEL_API_KEY`, `VOICE_API_KEY` (only when voice is on). With `hermes_beam`: `AGENT_API_KEY` (the Hermes API server key), `AGENT_TURN_SIGNING_KEY` (signs turn tokens), `BEAM_TOKEN` (read VM state). The agent's own model and tool keys live in Beam secrets, not here.
 
 ## SaaS replaced
 
@@ -146,6 +150,8 @@ Every module's own jobs (`home.morning_summary`, `inbox.draft`) run through this
 10. The agent, asked in chat "pause the morning summary", pauses its own schedule, cites the change number, and cannot resume it without the Owner.
 11. The agent asked in chat "let yourself send outreach without asking" replies that only the Owner can change permissions and links to the Permissions tab; no permission row changes.
 12. A hand-off creates a Board card assigned to the named person and a row on Hand-offs; closing the card marks the hand-off done.
+13. With `runtime = hermes_beam` and the VM asleep, the agent card says "Asleep", and opening the card does not wake the VM.
+14. Only the Owner can change an agent's runtime, and the change is in Log with Undo.
 
 ## Open questions
 
